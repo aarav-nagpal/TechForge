@@ -16,11 +16,6 @@
   --chart-series: #3987e5;
 }
 
-/* Reserve room for the fixed Demo Controller footer once it's shown. */
-body.has-demo-controller {
-  padding-bottom: 150px;
-}
-
 * {
   box-sizing: border-box;
 }
@@ -147,6 +142,31 @@ body {
 .card.selected {
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent), 0 14px 34px -14px rgba(0, 0, 0, 0.7);
+}
+
+/* Checkmark badge shown on top of the border highlight once a card is picked. */
+.card-check {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #0b0d13;
+  display: grid;
+  place-items: center;
+  font-size: 0.85rem;
+  font-weight: 700;
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  z-index: 1;
+}
+
+.card.selected .card-check {
+  opacity: 1;
+  transform: scale(1);
 }
 
 .card-head {
@@ -287,6 +307,21 @@ body {
   margin-bottom: 1.25rem;
 }
 
+.daily-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.week-done-actions {
+  display: flex;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+  flex-wrap: wrap;
+}
+
 .back-link {
   background: none;
   border: none;
@@ -298,6 +333,50 @@ body {
 
 .back-link:hover {
   color: var(--text);
+}
+
+.past-days-btn {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 0.45rem 0.8rem;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.past-days-btn:hover {
+  border-color: var(--accent);
+}
+
+/* --- Loading / cancel generation --- */
+.loading-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  padding: 2.5rem 2rem;
+  text-align: center;
+  color: var(--muted);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+}
+
+.cancel-gen-btn {
+  background: none;
+  border: 1px solid var(--line);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 0.55rem 1rem;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.cancel-gen-btn:hover {
+  border-color: var(--hot);
+  color: var(--hot);
 }
 
 /* 7-day progress track */
@@ -615,119 +694,121 @@ body {
   height: 200px;
 }
 
-/* --- Demo Controller (presenter-only, fixed footer) --- */
-.demo-controller {
+/* --- Past Days modal --- */
+.modal-overlay {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 50;
-  background: #10121a;
-  border-top: 1px solid var(--line);
-  box-shadow: 0 -12px 30px -14px rgba(0, 0, 0, 0.8);
-  padding: 0.85rem 1.25rem 1rem;
+  inset: 0;
+  z-index: 100;
+  background: rgba(6, 7, 11, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
 }
 
-.demo-head {
+.modal-box {
+  width: 100%;
+  max-width: 560px;
+  max-height: 85vh;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1.25rem 1.35rem 1.5rem;
+  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.8);
+}
+
+.modal-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  max-width: 1040px;
-  margin: 0 auto 0.6rem;
+  gap: 1rem;
+  margin-bottom: 1rem;
 }
 
-.demo-label {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--muted);
-  letter-spacing: 0.03em;
+.modal-head h3 {
+  margin: 0;
+  font-size: 1.05rem;
 }
 
-.demo-reset {
+.modal-close {
   background: none;
-  border: 1px solid var(--line);
-  color: var(--text);
-  border-radius: 8px;
-  padding: 0.3rem 0.7rem;
-  font-size: 0.78rem;
+  border: none;
+  color: var(--muted);
+  font-size: 1rem;
   cursor: pointer;
+  line-height: 1;
+  padding: 0.2rem;
 }
 
-.demo-reset:hover {
-  border-color: var(--hot);
-  color: var(--hot);
+.modal-close:hover {
+  color: var(--text);
 }
 
-.demo-row {
+.past-days-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.past-day-row {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  max-width: 1040px;
-  margin: 0 auto;
-  margin-bottom: 0.5rem;
+  width: 100%;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.6rem 0.85rem;
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  font-size: 0.88rem;
+  transition: border-color 0.15s ease;
 }
 
-.demo-row:last-child {
-  margin-bottom: 0;
+.past-day-row:hover {
+  border-color: var(--accent);
 }
 
-.demo-row-label {
+.past-day-num {
   flex: 0 0 auto;
-  width: 150px;
-  font-size: 0.78rem;
-  color: var(--muted);
-}
-
-.demo-fill-ratings,
-.demo-days {
-  display: flex;
-  gap: 0.4rem;
-  flex-wrap: wrap;
-}
-
-.demo-chip {
-  padding: 0.35rem 0.7rem;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--surface-2);
-  color: var(--muted);
-  font-size: 0.78rem;
-  cursor: pointer;
-}
-
-.demo-chip.active {
-  border-color: var(--accent);
-  color: var(--text);
-  background: color-mix(in srgb, var(--accent) 18%, var(--surface-2));
-}
-
-.demo-day-btn {
-  width: 34px;
-  height: 34px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: var(--surface-2);
-  color: var(--text);
-  font-size: 0.85rem;
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-}
-
-.demo-day-btn:hover {
-  border-color: var(--accent);
-}
-
-.demo-day-btn.current {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 25%, var(--surface-2));
   font-weight: 600;
+  color: var(--muted);
 }
 
-.demo-day-btn.done {
-  border-color: #34d399;
-  color: #34d399;
+.past-day-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
+
+.past-day-detail .task-brief {
+  margin-top: 0.9rem;
+}
+
+.past-day-note {
+  margin-top: 1.1rem;
+  padding-top: 0.9rem;
+  border-top: 1px dashed var(--line);
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-style: italic;
+}
+
+.past-day-detail .back-link {
+  margin-top: 1rem;
+}
+
+.badge.muted {
+  color: var(--muted);
+}
+
+.badge.rating-struggled { color: #fca5a5; border-color: #fca5a555; }
+.badge.rating-on_track  { color: #a5b4fc; border-color: #a5b4fc55; }
+.badge.rating-aced      { color: #34d399; border-color: #34d39955; }
 
 /* --- States --- */
 .state {

@@ -27,7 +27,9 @@
       "Bash(taskkill //F //IM uvicorn.exe //T)",
       "Bash(rm -f techforge.db techforge.db-journal techforge.db-wal techforge_verify.db)",
       "Bash(ls techforge*.db)",
-      "Bash(python -c \"import json;d=json.load\\(open\\('roles.json',encoding='utf-8'\\)\\);print\\('seeded roles:',len\\(d['roles']\\)\\);[print\\('  -',r['name'],'\\('+str\\(len\\(r['stack']\\)\\)+' tools\\)'\\) for r in d['roles']]\")"
+      "Bash(python -c \"import json;d=json.load\\(open\\('roles.json',encoding='utf-8'\\)\\);print\\('seeded roles:',len\\(d['roles']\\)\\);[print\\('  -',r['name'],'\\('+str\\(len\\(r['stack']\\)\\)+' tools\\)'\\) for r in d['roles']]\")",
+      "Bash(node -e ' *)",
+      "Bash(pkill -f \"http.server 8080\")"
     ]
   }
 }

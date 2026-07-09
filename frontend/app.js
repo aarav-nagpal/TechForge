@@ -9,11 +9,12 @@ let selectedSlug = null;
 // Tracks the active role while walking the 7-day loop.
 let activeRole = null;
 
-// Demo Controller state: which rating to backfill skipped days with.
-let demoFillRating = "on_track";
-
 // Chart.js instance for the confidence-trend chart (destroyed/recreated per render).
 let progressChart = null;
+
+// AbortController for the in-flight daily-task fetch, so the loading screen's
+// "Cancel & Go Back" button can safely abort it.
+let currentAbortController = null;
 
 // Thin fetch wrapper around the FastAPI backend.
 async function api(path) {
@@ -22,15 +23,148 @@ async function api(path) {
   return res.json();
 }
 
-// POST helper for the daily-task engine.
-async function apiPost(path, body) {
+// POST helper for the daily-task engine. `signal` lets callers abort via AbortController.
+async function apiPost(path, body, signal) {
   const res = await fetch(`${API_BASE}${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+    signal,
   });
   if (!res.ok) throw new Error(`API ${path} -> ${res.status}`);
   return res.json();
+}
+
+// --- Task History (localStorage) ---
+// Keyed by role slug -> day -> { day, task, rating, roleName }. Ratings are
+// only ever written once (the day they're submitted) and are never mutated
+// afterward — past days rendered from this store are read-only.
+const HISTORY_KEY = "techforge_task_history";
+
+function getAllHistory() {
+  try {
+    return JSON.parse(localStorage.getItem(HISTORY_KEY)) || {};
+  } catch {
+    return {};
+  }
+}
+
+function getRoleHistory(roleSlug) {
+  return getAllHistory()[roleSlug] || {};
+}
+
+// Record a day's task, optionally attaching/keeping a rating. Passing a
+// falsy `rating` preserves whatever rating (if any) was already stored.
+function saveHistoryEntry(roleSlug, day, task, rating) {
+  const all = getAllHistory();
+  if (!all[roleSlug]) all[roleSlug] = {};
+  const existing = all[roleSlug][day];
+  const finalRating = rating || (existing ? existing.rating : null);
+  all[roleSlug][day] = {
+    day,
+    task,
+    rating: finalRating,
+    roleName: activeRole ? activeRole.name : "",
+  };
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(all));
+}
+
+// --- Modal helpers (Past Days viewer) ---
+
+function modalKeyHandler(e) {
+  if (e.key === "Escape") closeModal();
+}
+
+function openModal(innerHtml) {
+  const root = document.getElementById("modal-root");
+  root.innerHTML = `
+    <div class="modal-overlay" id="modal-overlay">
+      <div class="modal-box" role="dialog" aria-modal="true">
+        ${innerHtml}
+      </div>
+    </div>`;
+  document.getElementById("modal-overlay").addEventListener("click", (e) => {
+    if (e.target.id === "modal-overlay") closeModal();
+  });
+  const closeBtn = document.getElementById("modal-close");
+  if (closeBtn) closeBtn.addEventListener("click", closeModal);
+  document.addEventListener("keydown", modalKeyHandler);
+}
+
+function closeModal() {
+  document.getElementById("modal-root").innerHTML = "";
+  document.removeEventListener("keydown", modalKeyHandler);
+}
+
+function ratingBadgeHtml(rating) {
+  if (!rating) return `<span class="badge muted">Not rated</span>`;
+  return `<span class="badge rating-${esc(rating)}">${esc(RATING_DISPLAY[rating] || rating)}</span>`;
+}
+
+function pastDayRowHtml(entry) {
+  return `
+    <button class="past-day-row" data-day="${entry.day}" type="button">
+      <span class="past-day-num">Day ${entry.day}</span>
+      <span class="past-day-title">${esc(entry.task.title)}</span>
+      ${ratingBadgeHtml(entry.rating)}
+    </button>`;
+}
+
+// Read-only list of every day recorded for the active role.
+function openPastDaysModal() {
+  if (!activeRole) return;
+  const roleHistory = getRoleHistory(activeRole.slug);
+  const days = Object.values(roleHistory).sort((a, b) => a.day - b.day);
+  const listHtml = days.length
+    ? days.map(pastDayRowHtml).join("")
+    : `<p class="state">No past days recorded yet.</p>`;
+
+  openModal(`
+    <div class="modal-head">
+      <h3>Past Days — ${esc(activeRole.name)}</h3>
+      <button class="modal-close" id="modal-close" type="button">✕</button>
+    </div>
+    <div class="past-days-list">${listHtml}</div>`);
+
+  document.querySelectorAll(".past-day-row").forEach((row) => {
+    row.addEventListener("click", () => {
+      const entry = roleHistory[row.dataset.day];
+      if (entry) showPastDayDetail(entry);
+    });
+  });
+}
+
+// Read-only detail for a single past day. No rating controls are rendered —
+// a submitted rating can never be changed from here.
+function showPastDayDetail(entry) {
+  const { task } = entry;
+  const chips = (task.stack_focus || [])
+    .map((s) => `<span class="chip"><span class="dot"></span>${esc(s)}</span>`)
+    .join("");
+
+  openModal(`
+    <div class="modal-head">
+      <h3>Day ${entry.day} · ${esc(activeRole.name)}</h3>
+      <button class="modal-close" id="modal-close" type="button">✕</button>
+    </div>
+    <div class="past-day-detail">
+      <div class="task-topline">
+        <span class="badge ${esc(task.difficulty)}">${esc(task.difficulty)}</span>
+        ${ratingBadgeHtml(entry.rating)}
+      </div>
+      <h2>${esc(task.title)}</h2>
+      <p class="task-brief">${esc(task.brief)}</p>
+      ${listSection("Objectives", task.objectives)}
+      <div class="task-section">
+        <h3>Stack focus</h3>
+        <div class="chips">${chips}</div>
+      </div>
+      ${listSection("Acceptance criteria", task.acceptance_criteria)}
+      <p class="past-day-note">This is a record of a past day — ratings can't be changed.</p>
+      <button class="back-link" id="back-to-list" type="button">← Back to list</button>
+    </div>`);
+
+  document.getElementById("back-to-list").addEventListener("click", openPastDaysModal);
 }
 
 // Escape user/data-driven strings before injecting into innerHTML.
@@ -74,6 +208,7 @@ function cardHtml(role) {
     <article class="card" data-slug="${esc(role.slug)}"
              style="--accent: ${esc(role.accent)}"
              role="button" tabindex="0" aria-pressed="false">
+      <span class="card-check" aria-hidden="true">✓</span>
       <div class="card-head">
         <div class="card-icon">${esc(role.icon)}</div>
         <h3 class="card-title">${esc(role.name)}</h3>
@@ -155,22 +290,39 @@ async function startWeek(role) {
     stack: role.stack || [],
   };
   showView("daily-view");
-  showDemoController();
   await loadDay(1, null);
 }
 
 // Fetch the task for `day`, reporting the previous day's rating (or null).
+// The loading screen exposes a "Cancel & Go Back" button that, once
+// confirmed, aborts the in-flight fetch via AbortController.
 async function loadDay(day, previousRating) {
   const view = document.getElementById("daily-view");
-  view.innerHTML = `<p class="state">Generating your Day ${day} task…</p>`;
+  currentAbortController = new AbortController();
+  view.innerHTML = `
+    <div class="loading-state">
+      <p class="state">Generating your Day ${day} task…</p>
+      <button id="cancel-gen-btn" class="cancel-gen-btn" type="button">Cancel &amp; Go Back</button>
+    </div>`;
+
+  document.getElementById("cancel-gen-btn").addEventListener("click", () => {
+    const confirmed = window.confirm(
+      "Cancel task generation and return to role selection?",
+    );
+    if (!confirmed) return;
+    currentAbortController.abort();
+    showView("role-selection");
+  });
+
   try {
-    const data = await apiPost("/daily-task", {
-      role_slug: activeRole.slug,
-      day,
-      previous_rating: previousRating,
-    });
+    const data = await apiPost(
+      "/daily-task",
+      { role_slug: activeRole.slug, day, previous_rating: previousRating },
+      currentAbortController.signal,
+    );
     renderDailyTask(data);
   } catch (err) {
+    if (err.name === "AbortError") return;
     view.innerHTML = `<p class="state">Could not generate the task. Is the backend running?</p>`;
     console.error(err);
   }
@@ -374,90 +526,6 @@ function renderProgressChart(history) {
   });
 }
 
-// --- Demo Controller (presenter fast-forward panel) ---
-
-function showDemoController() {
-  document.getElementById("demo-controller").hidden = false;
-  document.body.classList.add("has-demo-controller");
-}
-
-function hideDemoController() {
-  document.getElementById("demo-controller").hidden = true;
-  document.body.classList.remove("has-demo-controller");
-}
-
-// Reflect current progress onto the day buttons: done (green), current (accent).
-function updateDemoController(progress, displayedDay) {
-  document.querySelectorAll(".demo-day-btn").forEach((btn) => {
-    const d = parseInt(btn.dataset.day, 10);
-    btn.classList.toggle("done", d <= progress.completed_days);
-    btn.classList.toggle("current", d === displayedDay);
-  });
-}
-
-// Wipe this role's progress and restart at a fresh, live-generated Day 1.
-async function demoReset() {
-  if (!activeRole) return;
-  const view = document.getElementById("daily-view");
-  view.innerHTML = `<p class="state">Resetting…</p>`;
-  try {
-    await apiPost(`/roles/${activeRole.slug}/reset`, {});
-  } catch (err) {
-    console.error(err);
-  }
-  await loadDay(1, null);
-}
-
-// Fast-forward straight to `day`, backfilling any skipped days with the
-// selected fill rating. The target day is always generated live.
-async function demoJumpToDay(day) {
-  const view = document.getElementById("daily-view");
-  view.innerHTML = `<p class="state">Jumping to Day ${day}…</p>`;
-  try {
-    const data = await apiPost(`/roles/${activeRole.slug}/jump`, {
-      target_day: day,
-      fill_rating: demoFillRating,
-    });
-    renderDailyTask(data);
-  } catch (err) {
-    view.innerHTML = `<p class="state">Could not jump to that day.</p>`;
-    console.error(err);
-  }
-}
-
-// Build the day buttons once and wire delegated click handlers. Called once
-// at bootstrap — button states are updated in place afterward.
-function initDemoController() {
-  const daysWrap = document.getElementById("demo-days");
-  let html = "";
-  for (let d = 1; d <= 7; d++) {
-    html += `<button class="demo-day-btn" data-day="${d}" type="button">${d}</button>`;
-  }
-  daysWrap.innerHTML = html;
-
-  daysWrap.addEventListener("click", (e) => {
-    const btn = e.target.closest(".demo-day-btn");
-    if (!btn || !activeRole) return;
-    const day = parseInt(btn.dataset.day, 10);
-    if (day === 1) {
-      demoReset();
-    } else {
-      demoJumpToDay(day);
-    }
-  });
-
-  document.getElementById("demo-fill-ratings").addEventListener("click", (e) => {
-    const chip = e.target.closest(".demo-chip");
-    if (!chip) return;
-    demoFillRating = chip.dataset.fill;
-    document
-      .querySelectorAll("#demo-fill-ratings .demo-chip")
-      .forEach((c) => c.classList.toggle("active", c === chip));
-  });
-
-  document.getElementById("demo-reset").addEventListener("click", demoReset);
-}
-
 function renderDailyTask(data) {
   const { day, task, progress, ladder, history } = data;
   const view = document.getElementById("daily-view");
@@ -471,7 +539,10 @@ function renderDailyTask(data) {
         <h2 style="margin:0">${esc(activeRole.name)} — Week Simulation</h2>
         <p class="view-sub">Day ${day} of 7 · ${progress.completed_days} completed</p>
       </div>
-      <button class="back-link" id="back-link" type="button">← Back to roles</button>
+      <div class="daily-head-actions">
+        <button class="past-days-btn" id="past-days-btn" type="button">📖 View Past Days</button>
+        <button class="back-link" id="back-link" type="button">← Back to roles</button>
+      </div>
     </div>
 
     ${dayTrackHtml(day, progress.completed_days)}
@@ -516,16 +587,30 @@ function renderDailyTask(data) {
     ${ladderSectionHtml(ladder, progress.completed_days)}`;
 
   renderProgressChart(history);
-  updateDemoController(progress, day);
+
+  // Persist this day's task immediately so it shows up in Past Days even if
+  // the user hasn't rated it yet (rating attaches later, once submitted).
+  saveHistoryEntry(activeRole.slug, day, task, null);
 
   document.getElementById("back-link").addEventListener("click", () => {
     showView("role-selection");
-    hideDemoController();
   });
+
+  document
+    .getElementById("past-days-btn")
+    .addEventListener("click", openPastDaysModal);
 
   view.querySelectorAll(".rate-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       const rating = btn.dataset.rating;
+      const label = RATINGS.find((r) => r.key === rating)?.label || rating;
+      const confirmed = window.confirm(
+        `Submit "${label}" as your rating for Day ${day}? This can't be changed later.`,
+      );
+      if (!confirmed) return;
+
+      saveHistoryEntry(activeRole.slug, day, task, rating);
+
       if (day >= 7) {
         finishWeek(rating);
       } else {
@@ -563,17 +648,22 @@ function renderWeekComplete(data) {
         You finished all 7 days as a ${esc(activeRole.name)} —
         ${esc(progress.completed_days)} tasks passed.
       </p>
-      <button class="start-btn" id="restart" type="button">Try another role</button>
+      <div class="week-done-actions">
+        <button class="past-days-btn" id="past-days-btn" type="button">📖 View Past Days</button>
+        <button class="start-btn" id="restart" type="button">Try another role</button>
+      </div>
     </div>
     ${chartSectionHtml()}
     ${ladderSectionHtml(ladder, progress.completed_days)}`;
 
   renderProgressChart(history);
-  updateDemoController(progress, 7);
+
+  document
+    .getElementById("past-days-btn")
+    .addEventListener("click", openPastDaysModal);
 
   document.getElementById("restart").addEventListener("click", () => {
     showView("role-selection");
-    hideDemoController();
   });
 }
 
@@ -597,5 +687,4 @@ async function renderRoleSelection() {
 // --- Bootstrap ---
 document.addEventListener("DOMContentLoaded", () => {
   renderRoleSelection();
-  initDemoController();
 });
