@@ -1,7 +1,7 @@
 // TechForge — frontend app logic.
 // Vanilla JS (ES6+), Fetch API for the backend, Chart.js for progress.
 
-const API_BASE = "http://127.0.0.1:8000/api";
+const API_BASE = "https://techforge-backend-z32x.onrender.com";
 
 // Currently selected role slug (null = nothing picked yet).
 let selectedSlug = null;
