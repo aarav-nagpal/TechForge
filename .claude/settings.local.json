@@ -1,0 +1,33 @@
+{
+  "permissions": {
+    "allow": [
+      "Skill(claude-api)",
+      "Bash(python -c \"import fastapi, sqlalchemy, uvicorn\")",
+      "Bash(echo \"exit: $?\")",
+      "Bash(node --check app.js)",
+      "Bash(curl -s -X POST http://127.0.0.1:8000/api/daily-task -H \"Content-Type: application/json\" -d '{\"role_slug\":\"frontend-developer\",\"day\":1}')",
+      "Bash(python -c \"import sys,json; d=json.load\\(sys.stdin\\); t=d['task']; print\\('status: live 200'\\); print\\('title:', t['title']\\); print\\('difficulty:', t['difficulty']\\); print\\('generated_by:', t['generated_by']\\); print\\('progress:', d['progress']\\)\")",
+      "Bash(curl -s -m 5 http://127.0.0.1:8000/api/health)",
+      "Bash(curl -s -m 20 -X POST http://127.0.0.1:8000/api/daily-task -H \"Content-Type: application/json\" -d '{\"role_slug\":\"frontend-developer\",\"day\":1}')",
+      "Bash(python -c ' *)",
+      "PowerShell(Get-CimInstance *)",
+      "Bash(curl -s http://127.0.0.1:8000/openapi.json)",
+      "Bash(node scripts/validate_palette.js \"#3987e5\" --mode dark --surface \"#1a1d27\")",
+      "Bash(awk -F= '/ANTHROPIC_API_KEY/{print length\\($2\\)}' .env)",
+      "Bash(pip show *)",
+      "Bash(curl *)",
+      "Bash(python3 -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\(d['progress']\\); print\\([h['day'] for h in d['history'] if h['title']]\\)\")",
+      "Bash(curl -s -X POST http://127.0.0.1:8000/api/roles/ai-engineer/jump -H \"Content-Type: application/json\" -d '{\"target_day\":5,\"fill_rating\":\"aced\"}')",
+      "Bash(python -c \"import json; d=json.load\\(open\\('/tmp/jump.json'\\)\\); print\\(d['progress']\\); print\\([\\(h['day'],h['title'] is not None\\) for h in d['history']]\\)\")",
+      "Bash(python -c \"import json,sys; d=json.load\\(sys.stdin\\); print\\(d['progress']\\); print\\([\\(h['day'],h['title'] is not None\\) for h in d['history']]\\)\")",
+      "Bash(rm -f jump.json)",
+      "Read(//tmp/**)",
+      "Bash(python -c \"import json;d=json.load\\(open\\('roles.json',encoding='utf-8'\\)\\);print\\('role count:',len\\(d['roles']\\)\\);[print\\('  '+r['slug'].ljust\\(26\\),'stack:',len\\(r['stack']\\)\\) for r in d['roles']]\")",
+      "Bash(taskkill //F //IM python.exe //T)",
+      "Bash(taskkill //F //IM uvicorn.exe //T)",
+      "Bash(rm -f techforge.db techforge.db-journal techforge.db-wal techforge_verify.db)",
+      "Bash(ls techforge*.db)",
+      "Bash(python -c \"import json;d=json.load\\(open\\('roles.json',encoding='utf-8'\\)\\);print\\('seeded roles:',len\\(d['roles']\\)\\);[print\\('  -',r['name'],'\\('+str\\(len\\(r['stack']\\)\\)+' tools\\)'\\) for r in d['roles']]\")"
+    ]
+  }
+}

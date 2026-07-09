@@ -1,0 +1,10 @@
+{
+  "liveServer.settings.root": "/frontend",
+  "liveServer.settings.ignoreFiles": [
+    "backend/**",
+    "**/*.db",
+    "**/*.db-journal",
+    "**/*.db-wal"
+  ],
+  "livePreview.serverRoot": "/frontend"
+}

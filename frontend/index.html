@@ -1,0 +1,69 @@
+
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TechForge — Live a career for a week</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <h1>TechForge</h1>
+      <p class="tagline">Live one week of a career before you choose it.</p>
+    </header>
+
+    <main id="app">
+      <section id="role-selection" class="view">
+        <div class="view-head">
+          <div>
+            <h2>Pick a role to live for a week</h2>
+            <p class="view-sub">
+              Step into a real week of the job — the live tech stack is revealed
+              once you start.
+            </p>
+          </div>
+          <span class="live-badge"><span class="live-dot"></span>Adaptive · AI-generated</span>
+        </div>
+
+        <div id="role-list" class="role-list"><!-- populated by app.js --></div>
+
+        <footer id="selection-bar" class="selection-bar" hidden>
+          <span id="selection-label" class="selection-label"></span>
+          <button id="start-btn" class="start-btn" type="button">
+            Start this week →
+          </button>
+        </footer>
+      </section>
+
+      <!-- Adaptive Daily Task view — rendered by app.js -->
+      <section id="daily-view" class="view" hidden></section>
+    </main>
+
+    <!-- Demo Controller — presenter-only fast-forward panel, not part of the
+         product UI. Lets a live demo jump straight to any day without
+         waiting on the real 7-day cadence. Hidden until a role is active. -->
+    <footer id="demo-controller" class="demo-controller" hidden>
+      <div class="demo-head">
+        <span class="demo-label">🎬 Demo Controller</span>
+        <button id="demo-reset" class="demo-reset" type="button">Reset demo</button>
+      </div>
+      <div class="demo-row">
+        <span class="demo-row-label">Fill rating for skipped days</span>
+        <div class="demo-fill-ratings" id="demo-fill-ratings">
+          <button class="demo-chip" data-fill="struggled" type="button">Struggled</button>
+          <button class="demo-chip active" data-fill="on_track" type="button">On track</button>
+          <button class="demo-chip" data-fill="aced" type="button">Aced</button>
+        </div>
+      </div>
+      <div class="demo-row">
+        <span class="demo-row-label">Jump to day</span>
+        <div class="demo-days" id="demo-days"><!-- 7 day buttons, populated by app.js --></div>
+      </div>
+    </footer>
+
+    <!-- Chart.js for the progress dashboard (loaded via CDN) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

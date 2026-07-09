@@ -1,0 +1,8 @@
+# TechForge backend dependencies
+
+fastapi
+uvicorn[standard]
+pydantic
+sqlalchemy
+anthropic
+python-dotenv

@@ -1,0 +1,4 @@
+.env
+techforge.db
+__pycache__/
+*.pyc
